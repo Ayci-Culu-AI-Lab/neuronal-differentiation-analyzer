@@ -203,6 +203,9 @@ engineering team responsible for nanoparticle synthesis and characterization.
 ## Data source & licence
 
 Dataset: [funalab/CoND](https://github.com/funalab/CoND) (SH-SY5Y phase-contrast
-microscopy, Keio University, MIT License).
+microscopy, Keio University). The funalab/CoND code repository is MIT-licensed;
+the image dataset is distributed separately by its authors.
 
-This repository is released under the [MIT License](LICENSE).
+The code and documentation in this repository are released under the
+[MIT License](LICENSE). The CoND images and derived images under `data/` are
+third-party data and are not covered by this licence.
