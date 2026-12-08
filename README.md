@@ -1,19 +1,14 @@
-# 🧬 Neuronal Differentiation Analyzer
+# Neuronal Differentiation Analyzer
 
-A computational pipeline and web app that measure how neuronal cells change
-shape between a *before* and an *after* microscopy image, and predict whether
-they are differentiating — along with which morphological changes drive the
-prediction.
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://neuronal-differentiation-analyzer-nfe9izxqqhdmekgpf3lqxz.streamlit.app/)
+
+An interpretable computer-vision pipeline and web app that measures how neuronal cells change shape between two microscopy images, predicts differentiation, and shows **which morphological changes the models rely on most**.
+
+Research prototype · built on the public CoND dataset (SH-SY5Y cells, phase-contrast imaging) as a proxy for Ag–CS nanoparticle–treated cells · not for clinical use.
 
 Developed as the **Software Engineering component** of a joint biomedical +
 software engineering capstone project on green-synthesized silver–chitosan
 nanoparticles for neural regeneration.
-
-> **Research prototype — not for clinical or production use.**
-
----
-
-## Overview
 
 The system turns each microscopy image into five morphological measurements,
 compares before vs. after treatment, and trains machine-learning models to
@@ -25,9 +20,42 @@ validated on the public **funalab/CoND** dataset — the same cell line
 (SH-SY5Y) and the same phase-contrast imaging — chosen as a close proxy so the
 real data can be integrated later with minimal changes.
 
-**Primary finding:** across all three models and both interpretability methods,
-changes in **neurite density** and **neurite length** were the most informative
-signals of differentiation; **circularity** the least.
+---
+
+## Demo
+
+**Live app:** https://neuronal-differentiation-analyzer-nfe9izxqqhdmekgpf3lqxz.streamlit.app/
+
+![Image processing pipeline in the app: preprocessing, segmentation, detected regions and neurite skeleton](docs/app_pipeline.png)
+
+---
+
+## Feature importance (exploratory)
+
+For day-number regression, all three models (SHAP for XGBoost and Random Forest, permutation importance for SVR) rank **branch count** first and **neurite density** second. For the differentiated-vs-undifferentiated classifier (SVC, permutation importance), **neurite density** and **neurite length** rank highest. **Circularity** ranks lowest for regression and among the lowest for classification.
+
+These rankings come from models with limited predictive power (see Results) and should be read as hypothesis-generating.
+
+![SHAP feature importance for XGBoost, regression target: day number](outputs/plots_CoND/shap_xgboost_CoND.png)
+
+*SHAP feature importance — XGBoost, regression target: day number (days since treatment start), CoND. Source: `outputs/plots_CoND/shap_xgboost_CoND.png`.*
+
+---
+
+## Results (on the CoND proxy dataset)
+
+| Task | Model | Metric | Value | Baseline |
+| --- | --- | --- | --- | --- |
+| Classification (differentiated vs. undifferentiated) | XGBoost | Accuracy / ROC-AUC (single 80/20 split) | 0.643 / 0.693 | majority class 60% |
+| Classification (differentiated vs. undifferentiated) | Random Forest | Accuracy / ROC-AUC (single 80/20 split) | 0.643 / 0.669 | majority class 60% |
+| Classification (differentiated vs. undifferentiated) | SVC | Accuracy / ROC-AUC (single 80/20 split) | 0.643 / 0.673 | majority class 60% |
+| Regression (day number) | SVR (best) | R² (leave-one-dish-out CV) | 0.135 ± 0.075 | — |
+| Regression (day number) | Random Forest | R² (leave-one-dish-out CV) | 0.018 ± 0.058 | — |
+| Regression (day number) | XGBoost | R² (leave-one-dish-out CV) | −0.090 ± 0.052 | — |
+
+Regression is evaluated with leave-one-dish-out cross-validation (4 folds, one per CoND dish; mean ± SD across folds). Classification is evaluated on a single 80/20 split (70 test pairs: 42 differentiated, 28 undifferentiated), because the classification set has no dish structure; the 60% baseline is the majority class of that test split. Classification pairs are synthetic (undifferentiated → differentiated vs. undifferentiated → undifferentiated). Values are rounded to three decimals from `outputs/results_CoND/`.
+
+The live app uses the **Random Forest regressor** (`outputs/models_CoND/rf_model.pkl`; leave-one-dish-out R² = 0.018 ± 0.058).
 
 ---
 
@@ -42,42 +70,12 @@ signals of differentiation; **circularity** the least.
 | 5 | Delta computation | Compute change (after − before) per feature pair |
 | 6 | Dataset construction | Assemble tabular dataset; split train/test |
 | 7 | Jitter augmentation | Gaussian noise on the **training split only** |
-| 8 | Model training | XGBoost, Random Forest, SVM — regression + classification, with leave-one-dish-out CV |
+| 8 | Model training | XGBoost, Random Forest, SVM — regression + classification, with leave-one-dish-out CV (regression) |
 | 9 | Interpretability | SHAP (tree models) + permutation importance (SVM) |
 
 **Five features:** soma area, neurite length, branch count, neurite density, circularity.
 
----
-
-## Repository structure
-
-```
-neuronal-differentiation-analyzer/
-├── app.py                    # Streamlit web application
-├── requirements.txt          # pip dependencies (Streamlit Cloud)
-├── environment_local.yml     # conda environment (local development)
-├── packages.txt              # system packages for Streamlit Cloud
-├── config/
-│   ├── config.yaml           # prototype pipeline config
-│   └── config_CoND.yaml      # CoND dataset config (primary)
-├── notebooks/
-│   ├── pipeline.ipynb        # prototype pipeline
-│   └── pipeline_CoND.ipynb   # CoND pipeline (primary)
-├── src/
-│   ├── __init__.py
-│   └── pipeline_utils.py     # shared preprocessing + feature functions
-├── tests/
-│   └── test_pipeline.py      # unit tests for the core utilities
-└── outputs/
-    ├── features_CoND/        # extracted feature CSVs
-    ├── models_CoND/          # trained models (.pkl)
-    ├── plots_CoND/           # generated figures
-    └── results_CoND/         # metrics CSVs
-```
-
----
-
-## Tech stack
+### Tech stack
 
 - **Image processing:** scikit-image, Pillow, SciPy (deployed app & `pipeline_utils.py`); OpenCV is used in the notebook and unit tests.
 - **Machine learning:** scikit-learn (Random Forest, SVM, scaling, metrics), XGBoost, SHAP.
@@ -85,7 +83,9 @@ neuronal-differentiation-analyzer/
 
 ---
 
-## Setup
+## Setup & usage
+
+### Setup
 
 **Local (conda):**
 ```bash
@@ -97,10 +97,6 @@ conda activate Capstone
 ```bash
 pip install -r requirements.txt
 ```
-
----
-
-## Usage
 
 ### Run the pipeline notebook
 Place the CoND dataset under `data/CoND/`, then open
@@ -128,26 +124,57 @@ pytest tests/test_pipeline.py -v
 
 ---
 
-## Results (on the CoND proxy dataset)
+## Repository structure
 
-- **Classification** (differentiated vs. undifferentiated): ~64.3% accuracy,
-  ROC-AUC ≈ 0.69, above the 60% majority-class baseline.
-- **Regression** (day-number prediction): best model SVR, R² = 0.135 ± 0.075
-  (leave-one-dish-out cross-validation).
-- **Feature importance:** neurite density and neurite length rank highest
-  across models; circularity lowest.
+Files marked **primary** belong to the CoND pipeline reported above; files marked **prototype** come from an earlier development stage on sample images and are kept for reference.
+
+```
+neuronal-differentiation-analyzer/
+├── app.py                    # Streamlit web application (primary)
+├── requirements.txt          # pip dependencies (Streamlit Cloud)
+├── environment_local.yml     # conda environment (local development)
+├── packages.txt              # system packages for Streamlit Cloud
+├── LICENSE                   # MIT licence
+├── config/
+│   ├── config.yaml           # prototype pipeline config
+│   └── config_CoND.yaml      # CoND dataset config (primary)
+├── docs/                     # README images
+├── notebooks/
+│   ├── pipeline.ipynb        # prototype pipeline
+│   ├── patch_manifest.csv    # prototype patch list
+│   └── pipeline_CoND.ipynb   # CoND pipeline (primary)
+├── src/
+│   ├── __init__.py
+│   └── pipeline_utils.py     # shared preprocessing + feature functions
+├── tests/
+│   └── test_pipeline.py      # unit tests for the core utilities
+└── outputs/
+    ├── features/             # prototype feature CSVs
+    ├── plots/                # prototype figures
+    ├── features_CoND/        # extracted feature CSVs (primary)
+    ├── models_CoND/          # trained models (.pkl) used by the app (primary)
+    ├── plots_CoND/           # generated figures (primary)
+    └── results_CoND/         # metrics CSVs (primary)
+```
 
 ---
 
-## Limitations
+## Limitations & next steps
 
-The CoND proxy dataset does not track individual cells over time, so before/after
-pairs compare *different* cells — which caps predictive accuracy (a property of
-the data, not the pipeline). The dataset is also small, and nanoparticle
-concentration metadata is not yet integrated. The core deliverable is the
-reproducible, modular pipeline and the direction of the finding; because the
-design is modular and config-driven, integrating the real Ag–CS dataset later
-requires changing only the data-loading step.
+### What this prototype can and cannot claim
+
+- **Unpaired before/after images.** CoND does not track individual cells over time, so each "before/after" pair compares different cells. This caps predictive performance by design of the data, not only of the models.
+- **Modest predictive performance.** Classification is a few points above the majority-class baseline, and regression explains a small share of the variance. We report these results as they are.
+- **Small dataset.**
+- **Live demo is illustrative.** The app shows a single model's prediction and a stage description for each upload. Given the limited predictive power reported above, these stage labels should not be read as reliable; the numbers in the Results table are the reference.
+- **Proxy data.** The target Ag–CS nanoparticle dataset was not available during development, and nanoparticle concentration metadata is not yet integrated.
+
+### Next steps
+
+1. Replace pseudo-pairs with a condition-level design: compare morphology *distributions* across treatment, dose and time instead of pairing different cells.
+2. Integrate the real Ag–CS dataset and concentration metadata. The pipeline is config-driven, so only the data-loading step should change.
+3. Validate segmentation against an independent reference segmentation.
+4. Test generalisation on a second public SH-SY5Y dataset.
 
 ---
 
@@ -171,7 +198,11 @@ Software Engineering team (equal 50/50 effort):
 Part of the Bahçeşehir University capstone project (2026), with the biomedical
 engineering team responsible for nanoparticle synthesis and characterization.
 
-## Acknowledgements
+---
+
+## Data source & licence
 
 Dataset: [funalab/CoND](https://github.com/funalab/CoND) (SH-SY5Y phase-contrast
 microscopy, Keio University, MIT License).
+
+This repository is released under the [MIT License](LICENSE).
